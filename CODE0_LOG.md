@@ -7,10 +7,9 @@
 - **Final Outcome:** Server starts cleanly on port 5000, connects to MongoDB Atlas, and `/api/health` returns `200 OK` (`{"status":"ok"}`).
 
 ## Activity 2: Auth, Seed Data, Overlap Check & Core APIs
-- **Task:** 
-- **How CodeZero Helped:** 
-- **What I Independently Verified:** 
-- **Final Outcome:** 
+- **Task:** Implement demo user/equipment seeding, JWT authentication middleware, centralized error handling, booking overlap validation, and all `/api/auth`, `/api/equipment`, and `/api/bookings` endpoints.
+- **How CodeZero Helped:** Generated the controllers, routes, `overlapCheck.js` query logic, `authMiddleware.js`, and MongoDB aggregation pipeline for `/api/bookings/stats` in one planned session.
+- **What I Independently Verified:** Reviewed `overlapCheck.js` to confirm back-to-back slots are allowed while overlapping `pending`/`approved` slots are blocked, checked that `errorHandler.js` runs after routes in `app.js`, and ran PowerShell `Invoke-RestMethod` tests for login, equipment listing, booking creation (`201`), and overlapping booking rejection (`409 Conflict`). 
 
 ## Activity 3: React Frontend & API Integration
 - **Task:** 
