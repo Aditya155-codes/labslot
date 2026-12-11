@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import useAuth from '../context/useAuth'
 import { ErrorMessage } from '../components/PageState'
@@ -15,6 +15,12 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  useEffect(() => {
+    if (!error) return undefined
+    const timeout = window.setTimeout(() => setError(''), 5000)
+    return () => window.clearTimeout(timeout)
+  }, [error])
+
   if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/'} replace />
 
   const signIn = async (email, password) => {
@@ -22,6 +28,7 @@ export default function LoginPage() {
     setError('')
     try {
       const signedInUser = await login(email, password)
+      setError('')
       navigate(signedInUser.role === 'admin' ? '/admin' : '/', { replace: true })
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Unable to sign in. Please try again.')

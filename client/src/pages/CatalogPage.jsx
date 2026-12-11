@@ -11,6 +11,8 @@ const getError = (error) => error.response?.data?.message || 'Something went wro
 const dateTimeIso = (date, time) => new Date(`${date}T${time}:00.000Z`).toISOString()
 
 function EquipmentCard({ equipment, onBook, onReport, canBook }) {
+  const unavailable = ['damaged', 'maintenance'].includes(equipment.status)
+
   return (
     <article className="equipment-card">
       <div className="equipment-art"><span>{equipment.category?.slice(0, 1)?.toUpperCase() || 'L'}</span><span className="art-spark">✳</span></div>
@@ -20,7 +22,7 @@ function EquipmentCard({ equipment, onBook, onReport, canBook }) {
         <p className="equipment-location"><span aria-hidden="true">⌖</span> {equipment.location}</p>
         {equipment.damageReport && <p className="damage-note">{equipment.damageReport}</p>}
         <div className="equipment-actions">
-          {canBook && equipment.status !== 'damaged' && <button className="button button-primary" onClick={() => onBook(equipment)}>Book a slot <span>→</span></button>}
+          {canBook && !unavailable && <button className="button button-primary" onClick={() => onBook(equipment)}>Book a slot <span>→</span></button>}
           <button className="button button-quiet" onClick={() => onReport(equipment)}>Report damage</button>
         </div>
       </div>
@@ -29,9 +31,9 @@ function EquipmentCard({ equipment, onBook, onReport, canBook }) {
 }
 
 export default function CatalogPage() {
-  const { user } = useAuth()
+  const { user, token } = useAuth()
   const [equipment, setEquipment] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => Boolean(token))
   const [error, setError] = useState('')
   const [category, setCategory] = useState('all')
   const [status, setStatus] = useState('all')
@@ -45,6 +47,7 @@ export default function CatalogPage() {
   const [notice, setNotice] = useState('')
 
   const loadEquipment = useCallback(async () => {
+    if (!token) return
     try {
       const { data } = await axiosClient.get('/equipment')
       setEquipment(data)
@@ -54,8 +57,9 @@ export default function CatalogPage() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [token])
   useEffect(() => {
+    if (!token) return undefined
     let active = true
     axiosClient.get('/equipment').then(({ data }) => {
       if (active) {
@@ -68,7 +72,7 @@ export default function CatalogPage() {
       if (active) setLoading(false)
     })
     return () => { active = false }
-  }, [])
+  }, [token])
 
   const categories = useMemo(() => [...new Set(equipment.map((item) => item.category).filter(Boolean))].sort(), [equipment])
   const filtered = equipment.filter((item) => (category === 'all' || item.category === category) && (status === 'all' || item.status === status))
@@ -79,6 +83,10 @@ export default function CatalogPage() {
     setTaken([])
     setAvailabilityError('')
   }
+  const closeModal = useCallback(() => {
+    setModal(null)
+    setAvailabilityError('')
+  }, [])
   const loadAvailability = useCallback(async (item, selectedDate) => {
     if (!item || !selectedDate) return
     try {
@@ -175,7 +183,7 @@ export default function CatalogPage() {
         }} />)}
       </div> : <EmptyState title="No equipment found" detail="Try changing your filters to see more of the lab." />}
       {modal?.type === 'book' && (
-        <Modal title={`Book ${modal.item.name}`} onClose={() => setModal(null)}>
+        <Modal title={`Book ${modal.item.name}`} onClose={closeModal}>
           <p className="modal-intro">Choose a date and a free one-hour slot. Requests are reviewed by the lab team.</p>
           <form className="form-stack" onSubmit={submitBooking}>
             <label>Date<input type="date" min={today()} value={date} onChange={(event) => { setDate(event.target.value); setAvailabilityError(''); setBooking({ ...booking, startTime: '', endTime: '' }) }} required /></label>
@@ -186,17 +194,17 @@ export default function CatalogPage() {
             </div>
             {taken.length > 0 && <p className="slot-hint">{taken.length} existing booking{taken.length === 1 ? '' : 's'} on this date. Unavailable times are shown in gray.</p>}
             <label>What will you use it for?<textarea rows="3" maxLength="500" required placeholder="A short note about your project" value={booking.purpose} onChange={(event) => setBooking({ ...booking, purpose: event.target.value })} /></label>
-            <div className="modal-actions"><button type="button" className="button button-quiet" onClick={() => setModal(null)}>Cancel</button><button className="button button-primary" disabled={saving || !booking.startTime || !booking.endTime}>{saving ? 'Sending…' : 'Request booking'}</button></div>
+            <div className="modal-actions"><button type="button" className="button button-quiet" onClick={closeModal}>Cancel</button><button className="button button-primary" disabled={saving || !booking.startTime || !booking.endTime}>{saving ? 'Sending…' : 'Request booking'}</button></div>
           </form>
         </Modal>
       )}
       {modal?.type === 'report' && (
-        <Modal title="Report equipment damage" onClose={() => setModal(null)}>
+        <Modal title="Report equipment damage" onClose={closeModal}>
           <p className="modal-intro">Tell the lab team what happened to <strong>{modal.item.name}</strong>.</p>
           <form className="form-stack" onSubmit={submitReport}>
             {availabilityError && <ErrorMessage>{availabilityError}</ErrorMessage>}
             <label>What needs attention?<textarea rows="4" maxLength="1000" required placeholder="Describe the issue so the lab team can take a look." value={report} onChange={(event) => setReport(event.target.value)} /></label>
-            <div className="modal-actions"><button type="button" className="button button-quiet" onClick={() => setModal(null)}>Cancel</button><button className="button button-primary" disabled={saving}>{saving ? 'Sending…' : 'Send report'}</button></div>
+            <div className="modal-actions"><button type="button" className="button button-quiet" onClick={closeModal}>Cancel</button><button className="button button-primary" disabled={saving}>{saving ? 'Sending…' : 'Send report'}</button></div>
           </form>
         </Modal>
       )}
